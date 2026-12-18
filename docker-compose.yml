@@ -1,0 +1,16 @@
+services:
+  bot:
+    # `docker compose up -d --build` builds the image from these sources; `docker compose pull` takes the published one
+    # instead, so a deployment needs no clone of the repository at all, only this file and its .env.
+    image: ghcr.io/vmedvedevpro/artifact-dropper:${ARTIFACT_DROPPER_VERSION:-latest}
+    build:
+      context: .
+      dockerfile: src/ArtifactDropper.Bot/Dockerfile
+    container_name: artifact-dropper
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - leads:/app/data
+
+volumes:
+  leads:
