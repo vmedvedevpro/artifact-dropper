@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Formats the staged .cs files to .editorconfig and refuses the commit while ReSharper reports a warning anywhere in
+# the solution. Setup once per clone: git config core.hooksPath .githooks (CLAUDE.md, "Formatting and inspection on
+# every commit").
+set -euo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+
+# Migrations are generated and never edited by hand.
+mapfile -t files < <(git diff --cached --name-only --diff-filter=ACMR -- '*.cs' \
+    ':!src/ArtifactDropper.Bot/Persistence/Migrations/**')
+[ ${#files[@]} -eq 0 ] && exit 0
+
+include=$(IFS=';'; echo "${files[*]}")
+log=$(mktemp)
+report=$(mktemp)
+caches=$(mktemp -d)
+trap 'rm -rf "$log" "$report" "$caches"' EXIT
+
+run() {
+    "$@" > "$log" 2>&1 || { cat "$log" >&2; echo "pre-commit: '$*' failed" >&2; exit 1; }
+}
+
+# jb comes from a manifest of its own next to this hook, so that the tool restore of a build does not fetch it; dotnet
+# finds that manifest only from this directory.
+jb() {
+    (cd .githooks && run dotnet jb "$@")
+}
+
+# A workspace that was never restored resolves no package, and every file would be full of errors.
+run dotnet restore ArtifactDropper.slnx
+run dotnet tool restore --tool-manifest .githooks/dotnet-tools.json
+
+jb cleanupcode ../ArtifactDropper.slnx --profile="Built-in: Reformat Code" --include="$include"
+git add -- "${files[@]}"
+
+# The whole solution and not the staged files: a change that removes the last reader of a member raises the warning
+# where the member is declared. A fresh cache, because a warm one keeps the usages of unchanged files by position and
+# reports wrong ones after the positional parameters of a record change.
+jb inspectcode ../ArtifactDropper.slnx --no-build -e=WARNING --caches-home="$caches" -f=Text -o="$report"
+issues=$(grep -vE '^(Solution|    Project) |^\s*$' "$report" | sed 's#\\#/#g; s#^ *##' || true)
+
+if [ -n "$issues" ]; then
+    echo "pre-commit: ReSharper warnings in the solution; fix them, or suppress a wrong one with the reason (CLAUDE.md):" >&2
+    echo "$issues" >&2
+    exit 1
+fi

@@ -1,0 +1,8 @@
+﻿<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ArtifactDropper.Bot/ArtifactDropper.Bot.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ArtifactDropper.Bot.Tests/ArtifactDropper.Bot.Tests.csproj" />
+  </Folder>
+</Solution>

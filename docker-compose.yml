@@ -1,0 +1,38 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: artifact-dropper-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-artifact_dropper}
+      POSTGRES_USER: ${POSTGRES_USER:-artifact_dropper}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set, see .env.example}
+    ports:
+      # Published on the loopback only: for psql and dotnet ef from the same machine, never for the network.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-artifact_dropper} -d ${POSTGRES_DB:-artifact_dropper}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  bot:
+    # `docker compose up -d --build` builds the image from these sources; `docker compose pull` takes the published one
+    # instead, so a deployment needs no clone of the repository at all, only this file and its .env.
+    image: ghcr.io/vmedvedevpro/artifact-dropper:${ARTIFACT_DROPPER_VERSION:-latest}
+    build:
+      context: .
+      dockerfile: src/ArtifactDropper.Bot/Dockerfile
+    container_name: artifact-dropper
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      ConnectionStrings__Database: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-artifact_dropper};Username=${POSTGRES_USER:-artifact_dropper};Password=${POSTGRES_PASSWORD}"
+
+volumes:
+  postgres_data:

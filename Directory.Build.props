@@ -1,0 +1,11 @@
+﻿<Project>
+
+    <PropertyGroup>
+        <!-- The version of a build is not kept in the sources. A release gets it from its tag: the workflow of
+             .github/workflows/release.yml passes -p:Version=<tag without the v> -p:SourceRevisionId=<short sha>,
+             and the AssemblyInformationalVersion of the published assembly becomes 0.1.0+abc1234. What stands
+             here is what every other build honestly is. -->
+        <Version>0.0.0-dev</Version>
+    </PropertyGroup>
+
+</Project>
