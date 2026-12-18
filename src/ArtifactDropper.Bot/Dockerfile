@@ -1,9 +1,8 @@
 FROM mcr.microsoft.com/dotnet/runtime:10.0 AS base
-WORKDIR /app
-# The SQLite file of the leads lives here. A named volume mounted over the directory takes its owner from the image the
-# first time, so the bot, which runs without root, can write to it.
-RUN mkdir /app/data && chown "$APP_UID" /app/data
+# Npgsql probes for Kerberos on startup. Without the library the log opens with an error that means nothing here.
+RUN apt-get update && apt-get install -y --no-install-recommends libgssapi-krb5-2 && rm -rf /var/lib/apt/lists/*
 USER $APP_UID
+WORKDIR /app
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG BUILD_CONFIGURATION=Release
@@ -23,5 +22,4 @@ RUN dotnet publish "./ArtifactDropper.Bot.csproj" -c $BUILD_CONFIGURATION -o /ap
 FROM base AS final
 WORKDIR /app
 COPY --from=build /app/publish .
-ENV ConnectionStrings__Database="Data Source=/app/data/artifact-dropper.db"
 ENTRYPOINT ["dotnet", "ArtifactDropper.Bot.dll"]

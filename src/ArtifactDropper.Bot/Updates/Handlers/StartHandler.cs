@@ -1,8 +1,9 @@
 ﻿using ArtifactDropper.Bot.Configuration;
-using ArtifactDropper.Bot.Drop;
+using ArtifactDropper.Bot.Drops;
 using ArtifactDropper.Bot.Leads;
 using ArtifactDropper.Bot.Persistence;
 
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 using Telegram.Bot;
@@ -12,8 +13,8 @@ using Telegram.Bot.Types.Enums;
 namespace ArtifactDropper.Bot.Updates.Handlers;
 
 /// <summary>
-/// A person opened the bot. Somebody already subscribed gets the bonus straight away, without a button to press; anybody
-/// else gets the welcome with the channels and the check.
+/// A subscriber opened the link of a drop. Somebody already in the channel gets the bonus straight away, without a
+/// button to press; anybody else gets the welcome with the channel and the check.
 /// </summary>
 internal sealed class StartHandler(
     ITelegramBotClient botClient,
@@ -27,18 +28,25 @@ internal sealed class StartHandler(
     {
         var message = update.Message!;
 
-        StartCommand.TryParse(message.Text, out var source);
+        StartCommand.TryParse(message.Text, out var code);
 
-        var lead = await database.RememberAsync(message.From!, source, timeProvider.GetUtcNow(), cancellationToken);
+        if (await database.Drops.FirstOrDefaultAsync(d => d.Code == code, cancellationToken) is not { } drop)
+        {
+            await botClient.SendMessage(message.Chat.Id, options.Value.UnknownDropText, cancellationToken: cancellationToken);
 
-        if (await subscriptionCheck.IsSubscribedAsync(lead.Id, cancellationToken))
-            await bonusDelivery.SendAsync(lead, cancellationToken);
+            return;
+        }
+
+        var lead = await database.RememberLeadAsync(message.From!.Id, drop.Code, timeProvider.GetUtcNow(), cancellationToken);
+
+        if (await subscriptionCheck.IsSubscribedAsync(drop, lead.UserId, cancellationToken))
+            await bonusDelivery.SendAsync(lead, drop, cancellationToken);
         else
             await botClient.SendMessage(
                 message.Chat.Id,
-                options.Value.WelcomeText,
+                TextTemplate.Fill(options.Value.WelcomeText, ("channel", drop.ChannelTitle)),
                 ParseMode.Html,
-                replyMarkup: DropKeyboards.Welcome(options.Value),
+                replyMarkup: DropKeyboards.Welcome(options.Value, drop),
                 cancellationToken: cancellationToken);
     }
 }

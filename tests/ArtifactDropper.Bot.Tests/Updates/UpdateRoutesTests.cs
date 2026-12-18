@@ -1,4 +1,4 @@
-﻿using ArtifactDropper.Bot.Drop;
+﻿using ArtifactDropper.Bot.Drops;
 using ArtifactDropper.Bot.Tests.TestHelpers;
 using ArtifactDropper.Bot.Updates;
 using ArtifactDropper.Bot.Updates.Handlers;
@@ -23,15 +23,31 @@ public class UpdateRoutesTests
     public static TheoryData<Update, string, Type> Samples =>
         new()
         {
-            { TestUpdates.Text("/start post_12"), nameof(UpdateRoute.Start), typeof(StartHandler) },
-            { TestUpdates.Press(DropKeyboards.CheckData), nameof(UpdateRoute.CheckPress), typeof(CheckPressHandler) }
+            { TestUpdates.Text("/start abc23def"), nameof(UpdateRoute.Start), typeof(StartHandler) },
+            { TestUpdates.Text("/start"), nameof(UpdateRoute.Intro), typeof(IntroHandler) },
+            { TestUpdates.Text("/add"), nameof(UpdateRoute.Add), typeof(AddHandler) },
+            {
+                TestUpdates.ChannelShared(TestDrops.ChannelId, "Канал", null), nameof(UpdateRoute.ChannelShared),
+                typeof(ChannelSharedHandler)
+            },
+            { TestUpdates.Text("/list"), nameof(UpdateRoute.List), typeof(ListHandler) },
+            { TestUpdates.Text("https://notion.so/guide"), nameof(UpdateRoute.Text), typeof(TextHandler) },
+            {
+                TestUpdates.Press(DropCallback.DataOf(DropAction.Check, "abc23def")), nameof(UpdateRoute.CheckPress),
+                typeof(CheckPressHandler)
+            },
+            {
+                TestUpdates.Press(DropCallback.DataOf(DropAction.Delete, "abc23def")), nameof(UpdateRoute.DeletePress),
+                typeof(DeletePressHandler)
+            }
         };
 
-    /// <summary>What the bot leaves alone: it serves its private chat and its own button only.</summary>
+    /// <summary>What the bot leaves alone: it serves its private chat, its own picker and its own buttons only.</summary>
     public static TheoryData<Update> Strangers =>
     [
-        TestUpdates.Text("привет"),
         TestUpdates.Text("/start", chatType: ChatType.Supergroup),
+        TestUpdates.Text(null),
+        TestUpdates.ChannelShared(TestDrops.ChannelId, "Канал", null, DropKeyboards.AddChannelRequestId + 1),
         TestUpdates.Press("something-else")
     ];
 
@@ -59,19 +75,22 @@ public class UpdateRoutesTests
         Samples.Select(row => Enum.Parse<UpdateRoute>((string)row[1])).Should().BeEquivalentTo(Enum.GetValues<UpdateRoute>());
     }
 
-    /// <summary>The registration of the host for the updates, with Telegram stood in for.</summary>
+    /// <summary>The registration of the host for the updates, with Telegram stood in for. No database is opened.</summary>
     private static IServiceCollection Registration()
     {
         var configuration = new ConfigurationBuilder()
                             .AddInMemoryCollection(
-                                new Dictionary<string, string?> { ["ConnectionStrings:Database"] = "Data Source=:memory:" })
+                                new Dictionary<string, string?>
+                                {
+                                    ["ConnectionStrings:Database"] = "Host=localhost;Database=artifact_dropper"
+                                })
                             .Build();
 
         return new ServiceCollection().AddLogging()
                                       .AddDropOptions(configuration)
                                       .AddDatabase(configuration)
                                       .AddTelegram()
-                                      .AddDrop()
+                                      .AddDrops()
                                       .AddSingleton(Substitute.For<ITelegramBotClient>());
     }
 }

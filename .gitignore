@@ -428,7 +428,3 @@ FodyWeavers.xsd
 # Artifact Dropper
 .env
 !.env.example
-# The SQLite database of a local run, with its write-ahead log
-*.db
-*.db-shm
-*.db-wal

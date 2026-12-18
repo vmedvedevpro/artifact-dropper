@@ -1,5 +1,5 @@
 ﻿using ArtifactDropper.Bot.Configuration;
-using ArtifactDropper.Bot.Drop;
+using ArtifactDropper.Bot.Drops;
 using ArtifactDropper.Bot.Persistence;
 using ArtifactDropper.Bot.Updates;
 using ArtifactDropper.Bot.Updates.Handlers;
@@ -20,8 +20,8 @@ internal static class DependencyInjection
     extension(IServiceCollection services)
     {
         /// <summary>
-        /// Everything a deployment sets, checked before the bot takes its first update: a fork that forgot the channel
-        /// or the link of the bonus stops with the name of the setting, instead of greeting people it cannot reward.
+        /// The token and every text, checked before the bot takes its first update: a fork whose settings lost a text
+        /// stops with the name of it, instead of sending people an empty message.
         /// </summary>
         public IServiceCollection AddDropOptions(IConfiguration configuration)
         {
@@ -30,45 +30,32 @@ internal static class DependencyInjection
                     .ValidateDataAnnotations()
                     .ValidateOnStart();
 
-            // The items of the list are not reached by the attributes, so the channels are checked here, one rule each.
             services.AddOptions<DropOptions>()
                     .Bind(configuration.GetSection(nameof(DropOptions)))
                     .ValidateDataAnnotations()
-                    .Validate(
-                        o => o.Channels.All(c => c.HasChatId),
-                        "Every item of DropOptions:Channels needs a ChatId: the @username of the channel or its numeric id")
-                    .Validate(
-                        o => o.Channels.All(c => c.HasLink),
-                        "A channel of DropOptions:Channels set by its numeric id needs a Url, and a Url has to be an absolute "
-                        + "http(s) link")
-                    .Validate(
-                        o => o.Channels.All(c => !string.IsNullOrWhiteSpace(c.ButtonText)),
-                        "Every item of DropOptions:Channels needs a ButtonText")
                     .ValidateOnStart();
 
             return services;
         }
 
-        /// <summary>
-        /// The leads in a SQLite file: no server to run next to the bot, and the file lives in a volume that outlasts
-        /// the container.
-        /// </summary>
-        public IServiceCollection AddDatabase(IConfiguration configuration) =>
-            services.AddDbContext<DatabaseContext>(o => o.UseSqlite(configuration.GetConnectionString(DatabaseConnectionName))
-                                                         .UseSnakeCaseNamingConvention())
-                    .AddScoped<DatabaseInitializer>();
+        /// <summary>The users, the drops and the leads, in PostgreSQL.</summary>
+        public IServiceCollection AddDatabase(IConfiguration configuration)
+        {
+            var connectionString = configuration.GetConnectionString(DatabaseConnectionName);
 
-        /// <summary>
-        /// The guard of the channels is registered before the receiver: hosted services start in this order, and long
-        /// polling must not begin while the bot is unable to check a subscription.
-        /// </summary>
+            if (string.IsNullOrWhiteSpace(connectionString))
+                throw new InvalidOperationException($"ConnectionStrings:{DatabaseConnectionName} is not set");
+
+            return services.AddDbContext<DatabaseContext>(o => o.UseNpgsql(connectionString).UseSnakeCaseNamingConvention())
+                           .AddScoped<DatabaseInitializer>();
+        }
+
         public IServiceCollection AddTelegram()
         {
             services.AddHttpClient(nameof(ITelegramBotClient)).AddTypedClient<ITelegramBotClient>(TelegramClient);
 
             return services.AddSingleton<IUpdateHandler, DropUpdateHandler>()
                            .AddUpdateRoutes()
-                           .AddHostedService<ChannelAdminGuard>()
                            .AddHostedService<UpdateReceiver>();
         }
 
@@ -79,15 +66,29 @@ internal static class DependencyInjection
         /// </summary>
         public IServiceCollection AddUpdateRoutes() =>
             services.AddKeyedScoped<IUpdateRouteHandler, StartHandler>(UpdateRoute.Start)
-                    .AddKeyedScoped<IUpdateRouteHandler, CheckPressHandler>(UpdateRoute.CheckPress);
+                    .AddKeyedScoped<IUpdateRouteHandler, IntroHandler>(UpdateRoute.Intro)
+                    .AddKeyedScoped<IUpdateRouteHandler, AddHandler>(UpdateRoute.Add)
+                    .AddKeyedScoped<IUpdateRouteHandler, ChannelSharedHandler>(UpdateRoute.ChannelShared)
+                    .AddKeyedScoped<IUpdateRouteHandler, ListHandler>(UpdateRoute.List)
+                    .AddKeyedScoped<IUpdateRouteHandler, TextHandler>(UpdateRoute.Text)
+                    .AddKeyedScoped<IUpdateRouteHandler, CheckPressHandler>(UpdateRoute.CheckPress)
+                    .AddKeyedScoped<IUpdateRouteHandler, DeletePressHandler>(UpdateRoute.DeletePress);
 
-        /// <summary>The check of the subscription and the delivery of the bonus, shared by both routes.</summary>
-        public IServiceCollection AddDrop()
+        /// <summary>
+        /// What the routes share. The channels picked and waiting for a bonus are a singleton: they are what the updates
+        /// of one admin have in common, and a scope of each update would forget them. The username behind the links is
+        /// asked once for the same reason.
+        /// </summary>
+        public IServiceCollection AddDrops()
         {
             services.TryAddSingleton(TimeProvider.System);
 
-            return services.AddScoped<SubscriptionCheck>()
-                           .AddScoped<BonusDelivery>();
+            return services.AddSingleton<PendingChannels>()
+                           .AddSingleton<BotLinks>()
+                           .AddScoped<ChannelAdmins>()
+                           .AddScoped<SubscriptionCheck>()
+                           .AddScoped<BonusDelivery>()
+                           .AddScoped<DropCards>();
         }
     }
 

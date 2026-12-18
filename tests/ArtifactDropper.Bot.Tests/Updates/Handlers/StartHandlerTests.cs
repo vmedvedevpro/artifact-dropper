@@ -1,94 +1,92 @@
 ﻿using ArtifactDropper.Bot.Configuration;
-using ArtifactDropper.Bot.Drop;
+using ArtifactDropper.Bot.Drops;
 using ArtifactDropper.Bot.Tests.TestHelpers;
 using ArtifactDropper.Bot.Updates.Handlers;
 
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Time.Testing;
 
 using Telegram.Bot;
 using Telegram.Bot.Requests;
 using Telegram.Bot.Types;
-using Telegram.Bot.Types.Enums;
 using Telegram.Bot.Types.ReplyMarkups;
 
 namespace ArtifactDropper.Bot.Tests.Updates.Handlers;
 
-public class StartHandlerTests : IAsyncLifetime
+public class StartHandlerTests
 {
+    private static readonly DateTimeOffset FirstVisit = new(2026, 12, 18, 10, 0, 0, TimeSpan.Zero);
+
     private readonly ITelegramBotClient _botClient = Substitute.For<ITelegramBotClient>();
 
-    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 10, 0, 0, TimeSpan.Zero));
+    private readonly TestDatabase _database = new();
 
-    private TestDatabase _database = null!;
+    private readonly DropOptions _options = TestOptions.Texts();
 
-    public async Task InitializeAsync() => _database = await TestDatabase.CreateAsync();
-
-    public async Task DisposeAsync() => await _database.DisposeAsync();
+    private readonly FakeTimeProvider _time = new(FirstVisit);
 
     [Fact]
-    public async Task Handle_WhenNotSubscribed_ShouldSendTheWelcomeWithAButtonPerChannelAndTheCheckUnderThem()
+    public async Task Handle_WhenNotSubscribed_ShouldStoreTheLeadAndSendTheChannelAndTheCheckOfTheDrop()
     {
-        var options = TestOptions.Drop("@first", "-1002000");
-        options.Channels[1].Url = "https://t.me/+invite";
-        _botClient.Member("@first", TestUpdates.UserId, new ChatMemberLeft());
+        var drop = await _database.AddAsync(TestDrops.Of());
+        _botClient.Member(drop.ChannelId, TestUpdates.UserId, new ChatMemberLeft());
 
-        await HandleAsync(TestUpdates.Text("/start"), options);
+        await Sut().HandleAsync(TestUpdates.Text($"/start {drop.Code}"), CancellationToken.None);
 
         var welcome = _botClient.Requests<SendMessageRequest>().Should().ContainSingle().Subject;
-        welcome.Text.Should().Be(options.WelcomeText);
-        welcome.ParseMode.Should().Be(ParseMode.Html);
-        var rows = ((InlineKeyboardMarkup)welcome.ReplyMarkup!).InlineKeyboard.Select(row => row.Single()).ToList();
-        rows.Select(b => b.Url).Should().Equal("https://t.me/first", "https://t.me/+invite", null);
-        rows[2].CallbackData.Should().Be(DropKeyboards.CheckData);
-    }
+        var buttons = welcome.ReplyMarkup.Should().BeOfType<InlineKeyboardMarkup>().Subject.InlineKeyboard.SelectMany(row => row).ToList();
+        buttons.Select(b => b.Url).Should().Contain(drop.JoinUrl);
+        buttons.Select(b => b.CallbackData).Should().Contain(DropCallback.DataOf(DropAction.Check, drop.Code));
 
-    [Fact]
-    public async Task Handle_WhenAlreadySubscribed_ShouldSendTheBonusRightAwayAndRecordIt()
-    {
-        var options = TestOptions.Drop();
-        _botClient.Member(TestOptions.Channel, TestUpdates.UserId, new ChatMemberMember());
-
-        await HandleAsync(TestUpdates.Text("/start"), options);
-
-        var bonus = _botClient.Requests<SendMessageRequest>().Should().ContainSingle().Subject;
-        bonus.Text.Should().Be(options.BonusText);
-        ((InlineKeyboardMarkup)bonus.ReplyMarkup!).InlineKeyboard.Single().Single().Url.Should().Be(TestOptions.BonusUrl);
         await using var context = _database.NewContext();
-        context.Leads.Single().BonusReceivedAt.Should().Be(_time.GetUtcNow());
+        var lead = await context.Leads.SingleAsync();
+        lead.Should().BeEquivalentTo(
+            new { TestUpdates.UserId, DropCode = drop.Code, StartedAt = FirstVisit, BonusReceivedAt = (DateTimeOffset?)null });
     }
 
     [Fact]
-    public async Task Handle_WhenTheLeadComesBackByAnotherLink_ShouldKeepTheFirstSourceAndRefreshTheName()
+    public async Task Handle_WhenSubscribed_ShouldSendTheBonusEveryTimeAndKeepTheFirstVisitAndTheFirstBonus()
     {
-        // The source tells which post or ad found the person; a later visit must not take the lead away from it.
-        var options = TestOptions.Drop();
-        _botClient.Member(TestOptions.Channel, TestUpdates.UserId, new ChatMemberLeft());
-        var startedAt = _time.GetUtcNow();
+        var drop = await _database.AddAsync(TestDrops.Of());
+        _botClient.Member(drop.ChannelId, TestUpdates.UserId, new ChatMemberMember());
 
-        await HandleAsync(TestUpdates.Text("/start post_12"), options);
+        await Sut().HandleAsync(TestUpdates.Text($"/start {drop.Code}"), CancellationToken.None);
         _time.Advance(TimeSpan.FromDays(1));
-        await HandleAsync(TestUpdates.Text("/start ads_3", "renamed"), options);
+        await Sut().HandleAsync(TestUpdates.Text($"/start {drop.Code}"), CancellationToken.None);
+
+        _botClient.Requests<SendMessageRequest>().Should().HaveCount(2).And.OnlyContain(m => m.Text == _options.BonusText
+                                                                                            && ((InlineKeyboardMarkup)m.ReplyMarkup!)
+                                                                                            .InlineKeyboard.Single().Single().Url
+                                                                                            == drop.BonusUrl);
 
         await using var context = _database.NewContext();
-        var lead = context.Leads.Should().ContainSingle().Subject;
-        lead.Source.Should().Be("post_12");
-        lead.StartedAt.Should().Be(startedAt);
-        lead.Username.Should().Be("renamed");
-        lead.BonusReceivedAt.Should().BeNull();
+        (await context.Leads.SingleAsync()).Should().BeEquivalentTo(new { StartedAt = FirstVisit, BonusReceivedAt = FirstVisit });
     }
 
-    private async Task HandleAsync(Update update, DropOptions options)
+    [Fact]
+    public async Task Handle_WhenTheDropWasDeleted_ShouldSayTheLinkNoLongerWorks()
     {
+        var drop = await _database.AddAsync(TestDrops.Of(deletedAt: FirstVisit.AddDays(-1)));
+
+        await Sut().HandleAsync(TestUpdates.Text($"/start {drop.Code}"), CancellationToken.None);
+
+        _botClient.Requests<SendMessageRequest>().Should().ContainSingle().Which.Text.Should().Be(_options.UnknownDropText);
+        _botClient.Requests<GetChatMemberRequest>().Should().BeEmpty();
         await using var context = _database.NewContext();
-        var wrapped = TestOptions.Of(options);
-        var sut = new StartHandler(
+        (await context.Leads.AnyAsync()).Should().BeFalse();
+    }
+
+    private StartHandler Sut()
+    {
+        var context = _database.NewContext();
+        var options = TestOptions.Of(_options);
+
+        return new StartHandler(
             _botClient,
             context,
-            new SubscriptionCheck(_botClient, wrapped),
-            new BonusDelivery(_botClient, context, wrapped, _time),
-            wrapped,
+            new SubscriptionCheck(_botClient),
+            new BonusDelivery(_botClient, context, options, _time),
+            options,
             _time);
-
-        await sut.HandleAsync(update, CancellationToken.None);
     }
 }

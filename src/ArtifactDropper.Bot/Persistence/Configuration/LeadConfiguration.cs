@@ -9,9 +9,11 @@ internal sealed class LeadConfiguration : IEntityTypeConfiguration<Lead>
 {
     public void Configure(EntityTypeBuilder<Lead> builder)
     {
-        builder.HasKey(l => l.Id);
+        builder.HasKey(l => new { l.UserId, l.DropCode });
 
-        // The key is the Telegram user id, never a number the database counts.
-        builder.Property(l => l.Id).ValueGeneratedNever();
+        builder.Property(l => l.DropCode).HasMaxLength(DropConfiguration.CodeMaxLength);
+
+        // The leads of a drop, which is how its admin's channel is counted.
+        builder.HasIndex(l => l.DropCode);
     }
 }

@@ -4,25 +4,31 @@ using Microsoft.Extensions.Options;
 
 namespace ArtifactDropper.Bot.Tests.TestHelpers;
 
-/// <summary>A drop as a deployment sets it: one public channel by its username, and a bonus behind a link.</summary>
+/// <summary>Every text of the bot, short and told apart from one another, so a test sees which one went out.</summary>
 internal static class TestOptions
 {
-    public const string Channel = "@channel";
-
-    public const string BonusUrl = "https://example.com/bonus";
-
-    public static DropOptions Drop(params string[] channels) =>
+    public static DropOptions Texts() =>
         new()
         {
-            Channels = (channels.Length == 0 ? [Channel] : channels)
-                       .Select(c => new ChannelOptions { ChatId = c, ButtonText = $"Подписаться на {c}" })
-                       .ToList(),
-            WelcomeText = "Подпишись на канал",
+            IntroText = "Что я умею",
+            AddCommandDescription = "Добавить канал",
+            ListCommandDescription = "Мои каналы",
+            PickChannelText = "Выбери канал",
+            PickChannelButtonText = "Выбрать канал",
+            AskBonusUrlText = "Пришли ссылку",
+            InvalidBonusUrlText = "Это не ссылка",
+            NotChannelAdminText = "Ты не админ",
+            DropCardText = "{channel} {bonus} {link}",
+            DeleteButtonText = "Удалить",
+            DropDeletedText = "Удалено: {channel}",
+            NoDropsText = "Каналов нет",
+            UnknownDropText = "Ссылка не работает",
+            WelcomeText = "Подпишись на {channel}",
+            ChannelButtonText = "Подписаться",
             CheckButtonText = "Я подписался",
             NotSubscribedText = "Не вижу подписки",
             BonusText = "Держи бонус",
             BonusButtonText = "Забрать",
-            BonusUrl = BonusUrl,
             FailureText = "Что-то пошло не так"
         };
 

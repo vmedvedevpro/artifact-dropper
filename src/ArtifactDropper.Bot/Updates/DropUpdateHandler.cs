@@ -1,4 +1,6 @@
 ﻿using ArtifactDropper.Bot.Configuration;
+using ArtifactDropper.Bot.Persistence;
+using ArtifactDropper.Bot.Users;
 
 using Microsoft.Extensions.Options;
 
@@ -11,10 +13,13 @@ namespace ArtifactDropper.Bot.Updates;
 /// <summary>
 /// The single entry point for updates, and the boundary of their errors. It reads the route of an update and hands the
 /// update to the handler registered under that route (<see cref="IUpdateRouteHandler"/>), in a scope of its own.
+/// Whoever sent a routed update is stored first, the same way for every route, so that the base holds the admins and
+/// the subscribers alike and no handler can forget it.
 /// </summary>
 internal sealed class DropUpdateHandler(
     IServiceScopeFactory scopeFactory,
     IOptions<DropOptions> options,
+    TimeProvider timeProvider,
     ILogger<DropUpdateHandler> logger) : IUpdateHandler
 {
     public async Task HandleUpdateAsync(ITelegramBotClient botClient, Update update, CancellationToken cancellationToken)
@@ -52,6 +57,11 @@ internal sealed class DropUpdateHandler(
 
         await using var scope = scopeFactory.CreateAsyncScope();
 
+        if ((update.Message?.From ?? update.CallbackQuery?.From) is { } user)
+            await scope.ServiceProvider
+                       .GetRequiredService<DatabaseContext>()
+                       .RememberUserAsync(user, timeProvider.GetUtcNow(), cancellationToken);
+
         await scope.ServiceProvider
                    .GetRequiredKeyedService<IUpdateRouteHandler>(route)
                    .HandleAsync(update, cancellationToken);
@@ -59,7 +69,7 @@ internal sealed class DropUpdateHandler(
 
     /// <summary>
     /// The failure text, as a pop-up after a press — a press left unanswered keeps the button spinning — and as a message
-    /// after <c>/start</c>. Failing to say it is logged and goes no further: the next update must not wait on it.
+    /// after anything else. Failing to say it is logged and goes no further: the next update must not wait on it.
     /// </summary>
     private async Task ApologiseAsync(ITelegramBotClient botClient, Update update, CancellationToken cancellationToken)
     {

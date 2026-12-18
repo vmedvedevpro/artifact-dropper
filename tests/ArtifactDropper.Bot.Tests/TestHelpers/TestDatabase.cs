@@ -1,36 +1,42 @@
-﻿using ArtifactDropper.Bot.Persistence;
+﻿using ArtifactDropper.Bot.Drops;
+using ArtifactDropper.Bot.Persistence;
 
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace ArtifactDropper.Bot.Tests.TestHelpers;
 
 /// <summary>
-/// A SQLite database in memory, brought up by the migrations of the bot: the provider, the naming and the schema are the
-/// ones of a deployment, and a model changed without a migration fails here before it fails on a server. The database
-/// lives as long as the connection, so a test reads what a handler wrote through a context of its own.
+/// A database of one test, in memory. Each context is new, the way each update of the host gets its own, so what a
+/// test reads back is what was saved and not what one context still tracks.
 /// </summary>
-internal sealed class TestDatabase : IAsyncDisposable
+internal sealed class TestDatabase
 {
-    private readonly SqliteConnection _connection = new("Data Source=:memory:");
+    private readonly string _name = Guid.NewGuid().ToString();
 
-    private TestDatabase()
+    public void Configure(DbContextOptionsBuilder builder) => builder.UseInMemoryDatabase(_name);
+
+    public DatabaseContext NewContext()
     {
+        var builder = new DbContextOptionsBuilder<DatabaseContext>();
+        Configure(builder);
+
+        return new DatabaseContext(builder.Options);
     }
 
-    public static async Task<TestDatabase> CreateAsync()
+    public async Task<Drop> AddAsync(Drop drop)
     {
-        var database = new TestDatabase();
+        await using var context = NewContext();
+        context.Drops.Add(drop);
+        await context.SaveChangesAsync();
 
-        await database._connection.OpenAsync();
-        await using var context = database.NewContext();
-        await context.Database.MigrateAsync();
-
-        return database;
+        return drop;
     }
 
-    public DatabaseContext NewContext() =>
-        new(new DbContextOptionsBuilder<DatabaseContext>().UseSqlite(_connection).UseSnakeCaseNamingConvention().Options);
+    /// <summary>Every drop, the deleted ones included.</summary>
+    public async Task<List<Drop>> DropsAsync()
+    {
+        await using var context = NewContext();
 
-    public async ValueTask DisposeAsync() => await _connection.DisposeAsync();
+        return await context.Drops.IgnoreQueryFilters().ToListAsync();
+    }
 }

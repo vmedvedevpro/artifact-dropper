@@ -1,4 +1,6 @@
-﻿using Telegram.Bot.Types;
+﻿using ArtifactDropper.Bot.Drops;
+
+using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
 
 namespace ArtifactDropper.Bot.Tests.TestHelpers;
@@ -10,8 +12,10 @@ internal static class TestUpdates
 
     public const string CallbackId = "4382742";
 
+    public const int CardMessageId = 20;
+
     /// <summary>A text from the user, in the private chat with the bot unless another chat is named.</summary>
-    public static Update Text(string text, string? username = "reader", ChatType chatType = ChatType.Private) =>
+    public static Update Text(string? text, string? username = "reader", ChatType chatType = ChatType.Private) =>
         new()
         {
             Id = 1,
@@ -21,6 +25,24 @@ internal static class TestUpdates
                           Chat = new Chat { Id = chatType == ChatType.Private ? UserId : -1002000, Type = chatType },
                           From = User(username),
                           Text = text
+                      }
+        };
+
+    /// <summary>The channel the user picked in the picker of a button, in the private chat.</summary>
+    public static Update ChannelShared(
+        long channelId,
+        string? title,
+        string? username,
+        int requestId = DropKeyboards.AddChannelRequestId) =>
+        new()
+        {
+            Id = 3,
+            Message = new Message
+                      {
+                          Id = 11,
+                          Chat = new Chat { Id = UserId, Type = ChatType.Private },
+                          From = User("reader"),
+                          ChatShared = new ChatShared { RequestId = requestId, ChatId = channelId, Title = title, Username = username }
                       }
         };
 
@@ -37,7 +59,8 @@ internal static class TestUpdates
                                 Data = data,
                                 Message = new Message
                                           {
-                                              Id = 20, Chat = new Chat { Id = UserId, Type = ChatType.Private }
+                                              Id = CardMessageId,
+                                              Chat = new Chat { Id = UserId, Type = ChatType.Private }
                                           }
                             }
         };
