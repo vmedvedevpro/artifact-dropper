@@ -29,12 +29,15 @@ internal sealed class Drop
     /// </summary>
     public string JoinUrl { get; init; } = string.Empty;
 
-    public string BonusUrl { get; init; } = string.Empty;
+    public string BonusUrl { get; set; } = string.Empty;
 
     /// <summary>The user id of the admin who added the drop: the drops <c>/list</c> shows them.</summary>
     public long AddedBy { get; init; }
 
     public DateTimeOffset AddedAt { get; init; }
+
+    /// <summary>The texts an admin worded for the subscribers of this drop; the rest are those of the settings.</summary>
+    public List<DropText> Texts { get; init; } = [];
 
     /// <summary>When an admin deleted the drop, or null while it is live.</summary>
     public DateTimeOffset? DeletedAt { get; set; }

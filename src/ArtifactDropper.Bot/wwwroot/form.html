@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self' https://telegram.org; img-src 'self' https://t.me https://*.telesco.pe; base-uri 'none'; form-action 'none'">
+  <title></title>
+  <link rel="stylesheet" href="form.css">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="form.js" defer></script>
+</head>
+<body>
+<!-- No word stands here: every caption comes from FormOptions of the settings, by the name in data-caption. -->
+<p id="refusal" role="alert" hidden></p>
+
+<main id="form" hidden>
+  <header>
+    <div class="avatar"><span id="initial" aria-hidden="true"></span><img id="photo" alt="" hidden></div>
+    <h1 id="title"></h1>
+    <p id="username"></p>
+  </header>
+
+  <section>
+    <h2 id="bonusUrlHeading" data-caption="bonusUrlCaption"></h2>
+    <div class="card">
+      <input id="bonusUrl" type="url" autocapitalize="off" autocomplete="off" spellcheck="false" aria-labelledby="bonusUrlHeading">
+    </div>
+  </section>
+
+  <section>
+    <h2 id="WelcomeHeading" data-caption="welcomeCaption"></h2>
+    <div class="card">
+      <div class="chat" aria-hidden="true">
+        <div class="bubble" data-preview="Welcome"></div>
+        <div class="button leads" data-preview="ChannelButton"></div>
+        <div class="button" data-preview="CheckButton"></div>
+      </div>
+      <div data-editor="Welcome"></div>
+      <label class="row"><input data-text="ChannelButton"><span data-caption="channelButtonCaption"></span></label>
+      <label class="row"><input data-text="CheckButton"><span data-caption="checkButtonCaption"></span></label>
+    </div>
+    <p class="hint" data-caption="welcomeHint"></p>
+  </section>
+
+  <section>
+    <h2 id="NotSubscribedHeading" data-caption="notSubscribedCaption"></h2>
+    <div class="card counted">
+      <textarea data-text="NotSubscribed" rows="2" aria-labelledby="NotSubscribedHeading"></textarea>
+      <span id="left" aria-hidden="true"></span>
+    </div>
+    <p class="hint" data-caption="notSubscribedHint"></p>
+  </section>
+
+  <section>
+    <h2 id="BonusHeading" data-caption="bonusCaption"></h2>
+    <div class="card">
+      <div class="chat" aria-hidden="true">
+        <div class="bubble" data-preview="Bonus"></div>
+        <div class="button leads" data-preview="BonusButton"></div>
+      </div>
+      <div data-editor="Bonus"></div>
+      <label class="row"><input data-text="BonusButton"><span data-caption="bonusButtonCaption"></span></label>
+    </div>
+    <p class="hint" data-caption="bonusHint"></p>
+  </section>
+</main>
+
+<template id="editor">
+  <div class="tools" role="toolbar">
+    <button type="button" data-command="bold" data-label="boldCaption"><b>B</b></button>
+    <button type="button" data-command="italic" data-label="italicCaption"><i>I</i></button>
+    <button type="button" data-command="link" data-label="linkCaption">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L12 5.6"/>
+        <path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/>
+      </svg>
+    </button>
+  </div>
+  <div class="address" hidden>
+    <input type="url" autocapitalize="off" autocomplete="off" spellcheck="false">
+    <button type="button" data-caption="applyLinkCaption"></button>
+  </div>
+  <div class="editor" contenteditable="true" role="textbox" aria-multiline="true"></div>
+</template>
+</body>
+</html>

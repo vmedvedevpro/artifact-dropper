@@ -2,7 +2,6 @@
 using ArtifactDropper.Bot.Drops;
 using ArtifactDropper.Bot.Persistence;
 
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 using Telegram.Bot;
@@ -12,14 +11,13 @@ using Telegram.Bot.Types.Enums;
 namespace ArtifactDropper.Bot.Updates.Handlers;
 
 /// <summary>
-/// A press on «Delete» under a card. The admin who added the drop deletes it without a question to Telegram — even
-/// after the bot was removed from the channel; any other admin of the channel deletes it once Telegram confirms the role.
-/// The card turns into a line that says the drop is gone; the drop itself stays in the base, out of the bot's sight.
+/// A press on «Delete» under a card. The card turns into a line that says the drop is gone; the drop itself stays in the
+/// base, out of the bot's sight.
 /// </summary>
 internal sealed class DeletePressHandler(
     ITelegramBotClient botClient,
     DatabaseContext database,
-    ChannelAdmins channelAdmins,
+    ManagedDrops managedDrops,
     IOptions<DropOptions> options,
     TimeProvider timeProvider) : IUpdateRouteHandler
 {
@@ -29,16 +27,11 @@ internal sealed class DeletePressHandler(
 
         DropCallback.TryParse(callback.Data, out _, out var code);
 
-        if (await database.Drops.FirstOrDefaultAsync(d => d.Code == code, cancellationToken) is not { } drop)
-        {
-            await botClient.AnswerCallbackQuery(callback.Id, options.Value.UnknownDropText, true, cancellationToken: cancellationToken);
+        var (drop, refusal) = await managedDrops.FindToDeleteAsync(code, callback.From.Id, cancellationToken);
 
-            return;
-        }
-
-        if (drop.AddedBy != callback.From.Id && !await channelAdmins.IsAdminAsync(drop.ChannelId, callback.From.Id, cancellationToken))
+        if (drop is null)
         {
-            await botClient.AnswerCallbackQuery(callback.Id, options.Value.NotChannelAdminText, true, cancellationToken: cancellationToken);
+            await botClient.AnswerCallbackQuery(callback.Id, refusal, true, cancellationToken: cancellationToken);
 
             return;
         }

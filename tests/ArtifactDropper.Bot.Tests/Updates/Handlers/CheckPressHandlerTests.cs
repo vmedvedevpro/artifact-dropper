@@ -22,15 +22,17 @@ public class CheckPressHandlerTests
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 10, 0, 0, TimeSpan.Zero));
 
     [Fact]
-    public async Task Handle_WhenNotSubscribed_ShouldAnswerWithThePopUpAndSendNothing()
+    public async Task Handle_WhenNotSubscribed_ShouldAnswerWithThePopUpOfTheDropAndSendNothing()
     {
-        var drop = await _database.AddAsync(TestDrops.Of());
+        var drop = TestDrops.Of();
+        drop.Reword(DropTextKind.NotSubscribed, "Сначала подпишись");
+        await _database.AddAsync(drop);
         _botClient.Member(drop.ChannelId, TestUpdates.UserId, new ChatMemberLeft());
 
         await Sut().HandleAsync(TestUpdates.Press(DropCallback.DataOf(DropAction.Check, drop.Code)), CancellationToken.None);
 
         var answer = _botClient.Requests<AnswerCallbackQueryRequest>().Should().ContainSingle().Subject;
-        answer.Text.Should().Be(_options.NotSubscribedText);
+        answer.Text.Should().Be("Сначала подпишись");
         answer.ShowAlert.Should().BeTrue();
         _botClient.Requests<SendMessageRequest>().Should().BeEmpty();
     }
@@ -57,7 +59,7 @@ public class CheckPressHandlerTests
             _botClient,
             context,
             new SubscriptionCheck(_botClient),
-            new BonusDelivery(_botClient, context, options, _time),
+            new BonusDelivery(new SubscriberMessages(_botClient, options), context, _time),
             options,
             _time);
     }

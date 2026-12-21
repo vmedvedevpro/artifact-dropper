@@ -69,7 +69,7 @@ public class ChannelSharedHandlerTests
             _database.NewContext(),
             new ChannelAdmins(_botClient),
             _pendingChannels,
-            new DropCards(_botClient, new BotLinks(_botClient), options),
+            new DropCards(_botClient, new BotLinks(_botClient), options, TestOptions.Form()),
             options);
     }
 }

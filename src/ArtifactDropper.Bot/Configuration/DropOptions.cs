@@ -10,12 +10,13 @@ namespace ArtifactDropper.Bot.Configuration;
 /// <remarks>
 /// The texts of the messages are HTML, the way the Bot API reads <c>parse_mode=HTML</c>; the texts of the pop-ups are
 /// plain. A placeholder in braces is filled in by the bot, its value escaped: <c>{channel}</c> is the title of the
-/// channel, <c>{bonus}</c> the link of the bonus, <c>{link}</c> the link a subscriber opens the drop by.
+/// channel, <c>{bonus}</c> the link of the bonus, <c>{link}</c> the link a subscriber opens the drop by. The texts a
+/// subscriber sees are defaults: an admin may word them for a drop of theirs.
 /// </remarks>
 public class DropOptions
 {
     /// <summary>The longest text Telegram shows in the pop-up that answers a press.</summary>
-    private const int AlertMaxLength = 200;
+    public const int AlertMaxLength = 200;
 
     /// <summary>The longest description of a command Telegram takes for the menu.</summary>
     private const int CommandDescriptionMaxLength = 256;
@@ -101,7 +102,7 @@ public class DropOptions
     [MaxLength(AlertMaxLength)]
     public string NotSubscribedText { get; set; } = string.Empty;
 
-    /// <summary>The message the bonus comes in.</summary>
+    /// <summary>The message the bonus comes in, with <c>{channel}</c>.</summary>
     [Required(AllowEmptyStrings = false)]
     public string BonusText { get; set; } = string.Empty;
 

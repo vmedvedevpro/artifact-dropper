@@ -1,5 +1,6 @@
 ﻿using ArtifactDropper.Bot.Configuration;
 using ArtifactDropper.Bot.Drops;
+using ArtifactDropper.Bot.Form;
 using ArtifactDropper.Bot.Persistence;
 using ArtifactDropper.Bot.Updates;
 using ArtifactDropper.Bot.Updates.Handlers;
@@ -32,6 +33,11 @@ internal static class DependencyInjection
 
             services.AddOptions<DropOptions>()
                     .Bind(configuration.GetSection(nameof(DropOptions)))
+                    .ValidateDataAnnotations()
+                    .ValidateOnStart();
+
+            services.AddOptions<FormOptions>()
+                    .Bind(configuration.GetSection(nameof(FormOptions)))
                     .ValidateDataAnnotations()
                     .ValidateOnStart();
 
@@ -86,10 +92,15 @@ internal static class DependencyInjection
             return services.AddSingleton<PendingChannels>()
                            .AddSingleton<BotLinks>()
                            .AddScoped<ChannelAdmins>()
+                           .AddScoped<ManagedDrops>()
                            .AddScoped<SubscriptionCheck>()
+                           .AddScoped<SubscriberMessages>()
                            .AddScoped<BonusDelivery>()
                            .AddScoped<DropCards>();
         }
+
+        /// <summary>The page an admin edits a drop on, over what the routes share.</summary>
+        public IServiceCollection AddForm() => services.AddSingleton<FormVisitors>().AddScoped<DropForm>();
     }
 
     /// <summary>
