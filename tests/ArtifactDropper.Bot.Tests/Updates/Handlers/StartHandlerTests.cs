@@ -80,12 +80,14 @@ public class StartHandlerTests
     {
         var context = _database.NewContext();
         var options = TestOptions.Of(_options);
+        var subscriberMessages = new SubscriberMessages(_botClient, options);
 
         return new StartHandler(
             _botClient,
             context,
             new SubscriptionCheck(_botClient),
-            new BonusDelivery(_botClient, context, options, _time),
+            new BonusDelivery(subscriberMessages, context, _time),
+            subscriberMessages,
             options,
             _time);
     }

@@ -34,17 +34,28 @@ internal static class DropKeyboards
                 UserAdministratorRights = InviteRights, BotAdministratorRights = InviteRights, RequestTitle = true, RequestUsername = true
             })) { ResizeKeyboard = true, OneTimeKeyboard = true };
 
-    public static InlineKeyboardMarkup Card(DropOptions options, Drop drop) =>
-        new(InlineKeyboardButton.WithCallbackData(options.DeleteButtonText, DropCallback.DataOf(DropAction.Delete, drop.Code)));
+    /// <summary>The page of the drop, when the bot has an address to open it at, and the button that deletes the drop.</summary>
+    public static InlineKeyboardMarkup Card(DropOptions options, FormOptions formOptions, Drop drop)
+    {
+        var delete = InlineKeyboardButton.WithCallbackData(options.DeleteButtonText, DropCallback.DataOf(DropAction.Delete, drop.Code));
+
+        return formOptions.UrlOf(drop.Code) is { } url
+                   ? new InlineKeyboardMarkup(InlineKeyboardButton.WithWebApp(formOptions.EditButtonText, new WebAppInfo(url)), delete)
+                   : new InlineKeyboardMarkup(delete);
+    }
 
     /// <summary>The button of the channel, and the check under it.</summary>
     public static InlineKeyboardMarkup Welcome(DropOptions options, Drop drop) =>
         new(
         [
-            [InlineKeyboardButton.WithUrl(options.ChannelButtonText, drop.JoinUrl)],
-            [InlineKeyboardButton.WithCallbackData(options.CheckButtonText, DropCallback.DataOf(DropAction.Check, drop.Code))]
+            [InlineKeyboardButton.WithUrl(drop.TextOf(DropTextKind.ChannelButton, options), drop.JoinUrl)],
+            [
+                InlineKeyboardButton.WithCallbackData(
+                    drop.TextOf(DropTextKind.CheckButton, options),
+                    DropCallback.DataOf(DropAction.Check, drop.Code))
+            ]
         ]);
 
     public static InlineKeyboardMarkup Bonus(DropOptions options, Drop drop) =>
-        new(InlineKeyboardButton.WithUrl(options.BonusButtonText, drop.BonusUrl));
+        new(InlineKeyboardButton.WithUrl(drop.TextOf(DropTextKind.BonusButton, options), drop.BonusUrl));
 }

@@ -40,7 +40,11 @@ internal sealed class CheckPressHandler(
 
         if (!await subscriptionCheck.IsSubscribedAsync(drop, lead.UserId, cancellationToken))
         {
-            await botClient.AnswerCallbackQuery(callback.Id, options.Value.NotSubscribedText, true, cancellationToken: cancellationToken);
+            await botClient.AnswerCallbackQuery(
+                callback.Id,
+                drop.TextOf(DropTextKind.NotSubscribed, options.Value),
+                true,
+                cancellationToken: cancellationToken);
 
             return;
         }

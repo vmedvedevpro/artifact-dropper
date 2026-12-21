@@ -8,7 +8,6 @@ using Microsoft.Extensions.Options;
 
 using Telegram.Bot;
 using Telegram.Bot.Types;
-using Telegram.Bot.Types.Enums;
 
 namespace ArtifactDropper.Bot.Updates.Handlers;
 
@@ -21,6 +20,7 @@ internal sealed class StartHandler(
     DatabaseContext database,
     SubscriptionCheck subscriptionCheck,
     BonusDelivery bonusDelivery,
+    SubscriberMessages subscriberMessages,
     IOptions<DropOptions> options,
     TimeProvider timeProvider) : IUpdateRouteHandler
 {
@@ -42,11 +42,6 @@ internal sealed class StartHandler(
         if (await subscriptionCheck.IsSubscribedAsync(drop, lead.UserId, cancellationToken))
             await bonusDelivery.SendAsync(lead, drop, cancellationToken);
         else
-            await botClient.SendMessage(
-                message.Chat.Id,
-                TextTemplate.Fill(options.Value.WelcomeText, ("channel", drop.ChannelTitle)),
-                ParseMode.Html,
-                replyMarkup: DropKeyboards.Welcome(options.Value, drop),
-                cancellationToken: cancellationToken);
+            await subscriberMessages.SendWelcomeAsync(message.Chat.Id, drop, cancellationToken);
     }
 }

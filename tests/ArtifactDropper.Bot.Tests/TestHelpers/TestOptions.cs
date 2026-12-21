@@ -33,4 +33,8 @@ internal static class TestOptions
         };
 
     public static IOptions<DropOptions> Of(DropOptions options) => Options.Create(options);
+
+    /// <summary>The page of a drop, which the bot has only with an address of its own.</summary>
+    public static IOptions<FormOptions> Form(string? publicUrl = null) =>
+        Options.Create(new FormOptions { PublicUrl = publicUrl, EditButtonText = "Изменить", RefusedText = "Отказ: {reason}" });
 }

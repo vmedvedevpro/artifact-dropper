@@ -48,6 +48,16 @@ public class DeletePressHandlerTests
         (await _database.DropsAsync()).Single().DeletedAt.Should().BeNull();
     }
 
-    private DeletePressHandler Sut() =>
-        new(_botClient, _database.NewContext(), new ChannelAdmins(_botClient), TestOptions.Of(_options), new FakeTimeProvider(Now));
+    private DeletePressHandler Sut()
+    {
+        var context = _database.NewContext();
+        var options = TestOptions.Of(_options);
+
+        return new DeletePressHandler(
+            _botClient,
+            context,
+            new ManagedDrops(context, new ChannelAdmins(_botClient), options),
+            options,
+            new FakeTimeProvider(Now));
+    }
 }

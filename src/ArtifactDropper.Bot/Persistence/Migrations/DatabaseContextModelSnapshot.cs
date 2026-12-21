@@ -136,6 +136,37 @@ namespace ArtifactDropper.Bot.Persistence.Migrations
 
                     b.ToTable("users", (string)null);
                 });
+
+            modelBuilder.Entity("ArtifactDropper.Bot.Drops.Drop", b =>
+                {
+                    b.OwnsMany("ArtifactDropper.Bot.Drops.DropText", "Texts", b1 =>
+                        {
+                            b1.Property<string>("DropCode")
+                                .HasColumnType("character varying(64)")
+                                .HasColumnName("drop_code");
+
+                            b1.Property<string>("Kind")
+                                .HasMaxLength(32)
+                                .HasColumnType("character varying(32)")
+                                .HasColumnName("kind");
+
+                            b1.Property<string>("Value")
+                                .IsRequired()
+                                .HasColumnType("text")
+                                .HasColumnName("value");
+
+                            b1.HasKey("DropCode", "Kind")
+                                .HasName("pk_drop_texts");
+
+                            b1.ToTable("drop_texts", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("DropCode")
+                                .HasConstraintName("fk_drop_texts_drops_drop_code");
+                        });
+
+                    b.Navigation("Texts");
+                });
 #pragma warning restore 612, 618
         }
     }

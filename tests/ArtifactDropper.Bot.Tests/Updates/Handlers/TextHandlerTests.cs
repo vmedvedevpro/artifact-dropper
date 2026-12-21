@@ -86,7 +86,7 @@ public class TextHandlerTests
             _botClient,
             _database.NewContext(),
             _pendingChannels,
-            new DropCards(_botClient, new BotLinks(_botClient), options),
+            new DropCards(_botClient, new BotLinks(_botClient), options, TestOptions.Form()),
             options,
             new FakeTimeProvider(Now));
     }
